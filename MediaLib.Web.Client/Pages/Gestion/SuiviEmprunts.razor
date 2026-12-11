@@ -1,0 +1,123 @@
+@page "/gestion/emprunts"
+@attribute [Authorize(Roles = Roles.GestionCatalogue)]
+@inject ApiClient Api
+@inject ToastService Toasts
+
+<PageTitle>Suivi des emprunts · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Suivi des emprunts</h1>
+        <p class="sous-titre">Enregistrez les retours et surveillez les retards</p>
+    </div>
+</div>
+
+<div class="panneau">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <div class="btn-group" role="group" aria-label="Filtre">
+            @foreach (var f in Filtres)
+            {
+                var cle = f.Cle;
+                <button class="btn @(_filtre == cle ? "btn-primary" : "btn-outline-primary")" id="filtre-@cle" @onclick="() => FiltrerAsync(cle)">
+                    <i class="bi @f.Icone"></i> @f.Libelle
+                </button>
+            }
+        </div>
+        <div class="ms-auto" style="min-width:280px">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input id="recherche-emprunts" class="form-control" placeholder="Livre, lecteur, e-mail…" @bind="_recherche" @bind:event="oninput" @bind:after="ChargerAsync" />
+            </div>
+        </div>
+    </div>
+
+    @if (_emprunts is null)
+    {
+        <Chargement />
+    }
+    else if (_emprunts.Count == 0)
+    {
+        <div class="etat-vide"><i class="bi bi-inbox"></i><p class="mt-2">Aucun emprunt pour ce filtre.</p></div>
+    }
+    else
+    {
+        <div class="small text-muted mb-2">@_emprunts.Count emprunt(s) · <span class="text-danger">@_emprunts.Count(e => e.EnRetard) en retard</span></div>
+        <div class="table-responsive">
+            <table class="table table-medialib" id="table-emprunts">
+                <thead><tr><th>Livre</th><th>Lecteur</th><th>Emprunté le</th><th>Retour prévu</th><th>Statut</th><th class="text-end">Action</th></tr></thead>
+                <tbody>
+                    @foreach (var e in _emprunts)
+                    {
+                        <tr class="@(e.EnRetard ? "ligne-retard" : "")" data-livre="@e.LivreTitre">
+                            <td><a href="livres/@e.LivreId" class="fw-semibold text-decoration-none">@e.LivreTitre</a><div class="small text-muted">@e.LivreAuteur</div></td>
+                            <td>@e.UtilisateurNomComplet<div class="small text-muted">@e.UtilisateurEmail</div></td>
+                            <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td class="@(e.EnRetard ? "text-danger fw-semibold" : "")">@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td><StatutEmprunt Emprunt="e" /></td>
+                            <td class="text-end">
+                                @if (e.EnCours)
+                                {
+                                    <button class="btn btn-sm btn-success btn-retour" @onclick="() => _aRetourner = e"><i class="bi bi-box-arrow-in-down-left"></i> Retour</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<ConfirmDialog Visible="_aRetourner is not null" Titre="Enregistrer le retour" TexteConfirmer="Confirmer le retour" Couleur="success" Icone="bi-box-arrow-in-down-left"
+               EnCours="_enCours" OnAnnuler="() => _aRetourner = null" OnConfirmer="RetournerAsync">
+    Confirmer le retour de <strong>« @_aRetourner?.LivreTitre »</strong> emprunté par <strong>@_aRetourner?.UtilisateurNomComplet</strong> ?
+    @if (_aRetourner?.EnRetard == true)
+    {
+        <div class="alert alert-danger small mt-3 mb-0"><i class="bi bi-exclamation-triangle"></i> Retour avec @_aRetourner.JoursRetard jour(s) de retard.</div>
+    }
+</ConfirmDialog>
+
+@code {
+    private sealed record Filtre(string Cle, string Libelle, string Icone);
+
+    private static readonly Filtre[] Filtres =
+    [
+        new("encours", "En cours", "bi-book"),
+        new("retard", "En retard", "bi-exclamation-triangle"),
+        new("rendus", "Rendus", "bi-check2-all"),
+        new("tous", "Tous", "bi-list-ul")
+    ];
+
+    private List<EmpruntDto>? _emprunts;
+    private string _filtre = "encours";
+    private string? _recherche;
+    private EmpruntDto? _aRetourner;
+    private bool _enCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private Task FiltrerAsync(string filtre)
+    {
+        _filtre = filtre;
+        return ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        bool? enRetard = _filtre == "retard" ? true : null;
+        bool? enCours = _filtre switch { "encours" => true, "rendus" => false, _ => null };
+        var r = await Api.EmpruntsAsync(enRetard, enCours, _recherche);
+        if (r.Succes) _emprunts = r.Donnees; else Toasts.Erreur(r.Erreur);
+    }
+
+    private async Task RetournerAsync()
+    {
+        _enCours = true;
+        var r = await Api.RetournerAsync(_aRetourner!.Id);
+        _enCours = false;
+        if (r.Succes) Toasts.Succes($"Retour de « {_aRetourner.LivreTitre} » enregistré.");
+        else Toasts.Erreur(r.Erreur);
+        _aRetourner = null;
+        await ChargerAsync();
+    }
+}

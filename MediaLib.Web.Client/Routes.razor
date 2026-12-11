@@ -1,0 +1,26 @@
+﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MiseEnPage.MainLayout)">
+            <Authorizing>
+                <Chargement Texte="Vérification de vos droits…" />
+            </Authorizing>
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    @* Non connecté : redirection vers la connexion avec retour à la page demandée *@
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <div class="etat-vide">
+                        <i class="bi bi-shield-lock display-4 text-danger"></i>
+                        <h1 class="h3 mt-3">Accès refusé</h1>
+                        <p class="text-muted">Votre rôle ne vous permet pas d'accéder à cette page.</p>
+                        <a class="btn btn-primary" href="">Retour à l'accueil</a>
+                    </div>
+                }
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

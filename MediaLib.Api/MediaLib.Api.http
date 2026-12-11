@@ -1,0 +1,57 @@
+# Requêtes de test de l'API MediaLib (VS / VS Code REST Client, équivalent Postman / Bruno)
+@api = https://localhost:7215
+
+### Catalogue (anonyme) : recherche, filtre, tri, pagination
+GET {{api}}/api/livres?recherche=dune&tri=annee&ordre=desc&page=1&taillePage=5
+
+### Détail d'un livre
+GET {{api}}/api/livres/1
+
+### Connexion (membre) -> copier accessToken / refreshToken
+# @name connexion
+POST {{api}}/api/auth/connexion
+Content-Type: application/json
+
+{ "email": "membre@medialib.tn", "motDePasse": "Membre123" }
+
+###
+@token = {{connexion.response.body.$.accessToken}}
+@refresh = {{connexion.response.body.$.refreshToken}}
+
+### Mon profil
+GET {{api}}/api/auth/moi
+Authorization: Bearer {{token}}
+
+### Emprunter un livre (201 + Location, 409 si indisponible / 5 emprunts)
+POST {{api}}/api/emprunts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "livreId": 3 }
+
+### Mes emprunts (en cours + historique)
+GET {{api}}/api/emprunts/moi
+Authorization: Bearer {{token}}
+
+### Tous les emprunts en retard (403 pour un membre)
+GET {{api}}/api/emprunts?enRetard=true
+Authorization: Bearer {{token}}
+
+### Créer un livre (403 pour un membre, 201 pour un bibliothécaire)
+POST {{api}}/api/livres
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "titre": "Test", "isbn": "9781234567897", "anneePublication": 2024, "nombreExemplaires": 1, "auteurId": 1, "categorieId": 1 }
+
+### Rafraîchir l'access token (rotation du refresh token)
+POST {{api}}/api/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refresh}}" }
+
+### Inscription (validation : 400 si mot de passe faible)
+POST {{api}}/api/auth/inscription
+Content-Type: application/json
+
+{ "nom": "Test", "prenom": "Lecteur", "email": "lecteur@test.tn", "motDePasse": "Secret123", "confirmationMotDePasse": "Secret123" }

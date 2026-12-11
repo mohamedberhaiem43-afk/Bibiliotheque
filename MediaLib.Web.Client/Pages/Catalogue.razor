@@ -1,0 +1,153 @@
+@page "/catalogue"
+@implements IDisposable
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Catalogue · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Catalogue</h1>
+        <p class="sous-titre">
+            @if (_resultat is not null) { <span>@_resultat.Total livre(s) trouvé(s)</span> }
+        </p>
+    </div>
+</div>
+
+<div class="panneau mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small text-muted">Recherche</label>
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input id="recherche" class="form-control" placeholder="Titre, auteur ou ISBN…" value="@_saisie" @oninput="SurSaisie" />
+                @if (!string.IsNullOrEmpty(_saisie))
+                {
+                    <button class="btn btn-outline-secondary" @onclick="EffacerRecherche" title="Effacer"><i class="bi bi-x-lg"></i></button>
+                }
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small text-muted">Catégorie</label>
+            <select id="filtre-categorie" class="form-select" value="@(CategorieId ?? 0)" @onchange="e => Naviguer(categorieId: int.Parse(e.Value!.ToString()!))">
+                <option value="0">Toutes les catégories</option>
+                @foreach (var c in _categories)
+                {
+                    <option value="@c.Id">@c.Libelle (@c.NombreLivres)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small text-muted">Trier par</label>
+            <select id="tri" class="form-select" value="@(Tri ?? TriLivres.Titre)" @onchange="e => Naviguer(tri: e.Value?.ToString())">
+                <option value="@TriLivres.Titre">Titre</option>
+                <option value="@TriLivres.Auteur">Auteur</option>
+                <option value="@TriLivres.Annee">Année</option>
+                <option value="@TriLivres.Recent">Nouveautés</option>
+                <option value="@TriLivres.Disponibilite">Disponibilité</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-1">
+            <label class="form-label small text-muted">Ordre</label>
+            <button class="btn btn-outline-secondary w-100" title="Inverser l'ordre" @onclick='() => Naviguer(ordre: Ordre == "desc" ? "asc" : "desc")'>
+                <i class="bi @(Ordre == "desc" ? "bi-sort-down" : "bi-sort-up")"></i>
+            </button>
+        </div>
+        <div class="col-6 col-md-1">
+            <div class="form-check form-switch mb-2" title="Uniquement les livres disponibles">
+                <input class="form-check-input" type="checkbox" id="dispo" checked="@(Disponible == true)" @onchange="e => Naviguer(disponible: (bool)e.Value!)" />
+                <label class="form-check-label small" for="dispo">Dispo.</label>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_erreur is not null)
+{
+    <div class="alert alert-danger">@_erreur</div>
+}
+else if (_resultat is null)
+{
+    <Chargement />
+}
+else if (_resultat.Items.Count == 0)
+{
+    <div class="etat-vide">
+        <i class="bi bi-search"></i>
+        <p class="mt-2">Aucun livre ne correspond à votre recherche.</p>
+        <button class="btn btn-outline-primary" @onclick='() => Nav.NavigateTo("catalogue")'>Réinitialiser les filtres</button>
+    </div>
+}
+else
+{
+    <div class="grille-livres mb-4">
+        @foreach (var livre in _resultat.Items)
+        {
+            <LivreCarte Livre="livre" />
+        }
+    </div>
+    <Pagination Page="_resultat.Page" TotalPages="_resultat.TotalPages" PageChange="p => Naviguer(page: p)" />
+}
+
+@code {
+    // L'état de la recherche est porté par l'URL (partageable, bouton « précédent » fonctionnel).
+    [SupplyParameterFromQuery] public string? Recherche { get; set; }
+    [SupplyParameterFromQuery] public int? CategorieId { get; set; }
+    [SupplyParameterFromQuery] public string? Tri { get; set; }
+    [SupplyParameterFromQuery] public string? Ordre { get; set; }
+    [SupplyParameterFromQuery] public bool? Disponible { get; set; }
+    [SupplyParameterFromQuery] public int? Page { get; set; }
+
+    private const int TaillePage = 12;
+    private PagedResult<LivreDto>? _resultat;
+    private List<CategorieDto> _categories = [];
+    private string? _erreur;
+    private string? _saisie;
+    private CancellationTokenSource? _debounce;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.CategoriesAsync();
+        _categories = r.Donnees ?? [];
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _saisie = Recherche;
+        var r = await Api.RechercherLivresAsync(Recherche, CategorieId, Tri, Ordre, Page ?? 1, TaillePage, Disponible == true);
+        _erreur = r.Succes ? null : r.Erreur;
+        _resultat = r.Donnees;
+    }
+
+    private async Task SurSaisie(ChangeEventArgs e)
+    {
+        _saisie = e.Value?.ToString();
+        _debounce?.Cancel();
+        _debounce = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(350, _debounce.Token); // recherche « au fil de la frappe »
+            Naviguer(recherche: _saisie ?? "");
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private void EffacerRecherche() => Naviguer(recherche: "");
+
+    private void Naviguer(string? recherche = null, int? categorieId = null, string? tri = null, string? ordre = null, bool? disponible = null, int? page = null)
+    {
+        var parametres = new Dictionary<string, object?>
+        {
+            ["recherche"] = string.IsNullOrWhiteSpace(recherche ?? Recherche) ? null : (recherche ?? Recherche),
+            ["categorieId"] = (categorieId ?? CategorieId) is > 0 ? (categorieId ?? CategorieId) : null,
+            ["tri"] = tri ?? Tri,
+            ["ordre"] = ordre ?? Ordre,
+            ["disponible"] = (disponible ?? Disponible) == true ? true : null,
+            // Tout changement de filtre ramène à la première page.
+            ["page"] = page is > 1 ? page : null
+        };
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(parametres));
+    }
+
+    public void Dispose() => _debounce?.Cancel();
+}

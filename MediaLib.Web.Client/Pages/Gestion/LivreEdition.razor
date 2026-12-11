@@ -1,0 +1,174 @@
+@page "/gestion/livres/nouveau"
+@page "/gestion/livres/{Id:int}/modifier"
+@attribute [Authorize(Roles = Roles.GestionCatalogue)]
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject ToastService Toasts
+
+<PageTitle>@(EstCreation ? "Nouveau livre" : "Modifier un livre") · MediaLib</PageTitle>
+
+<nav aria-label="Fil d'Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="gestion/livres">Gestion des livres</a></li>
+        <li class="breadcrumb-item active">@(EstCreation ? "Nouveau" : "Modifier")</li>
+    </ol>
+</nav>
+
+<div class="entete-page">
+    <h1>@(EstCreation ? "Nouveau livre" : $"Modifier « {_titreInitial} »")</h1>
+</div>
+
+@if (_charge)
+{
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="panneau">
+                @if (_erreur is not null)
+                {
+                    <div class="alert alert-danger" id="erreur-livre"><i class="bi bi-x-octagon"></i> @_erreur</div>
+                }
+                <EditForm Model="_modele" OnValidSubmit="EnregistrerAsync" FormName="livre">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" for="titre">Titre *</label>
+                            <InputText id="titre" class="form-control" @bind-Value="_modele.Titre" />
+                            <ValidationMessage For="() => _modele.Titre" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="auteur">Auteur *</label>
+                            <InputSelect id="auteur" class="form-select" @bind-Value="_modele.AuteurId">
+                                <option value="0">— Choisir un auteur —</option>
+                                @foreach (var a in _auteurs)
+                                {
+                                    <option value="@a.Id">@a.Nom, @a.Prenom</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _modele.AuteurId" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="categorie">Catégorie *</label>
+                            <InputSelect id="categorie" class="form-select" @bind-Value="_modele.CategorieId">
+                                <option value="0">— Choisir une catégorie —</option>
+                                @foreach (var c in _categories)
+                                {
+                                    <option value="@c.Id">@c.Libelle</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _modele.CategorieId" />
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="isbn">ISBN * <small class="text-muted">(10 ou 13 caractères)</small></label>
+                            <InputText id="isbn" class="form-control font-monospace" @bind-Value="_modele.Isbn" placeholder="978…" />
+                            <ValidationMessage For="() => _modele.Isbn" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label" for="annee">Année de publication</label>
+                            <InputNumber id="annee" class="form-control" @bind-Value="_modele.AnneePublication" />
+                            <ValidationMessage For="() => _modele.AnneePublication" />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="exemplaires">Exemplaires</label>
+                            <InputNumber id="exemplaires" class="form-control" @bind-Value="_modele.NombreExemplaires" />
+                            <ValidationMessage For="() => _modele.NombreExemplaires" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="resume">Résumé</label>
+                            <InputTextArea id="resume" class="form-control" rows="4" @bind-Value="_modele.Resume" />
+                            <ValidationMessage For="() => _modele.Resume" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="couverture">URL de couverture <small class="text-muted">(optionnel)</small></label>
+                            <InputText id="couverture" class="form-control" @bind-Value="_modele.CouvertureUrl" placeholder="https://…" />
+                            <ValidationMessage For="() => _modele.CouvertureUrl" />
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" id="btn-enregistrer" class="btn btn-primary" disabled="@_enCours">
+                            @if (_enCours)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-save"></i>
+                            }
+                            Enregistrer
+                        </button>
+                        <a class="btn btn-outline-secondary" href="gestion/livres">Annuler</a>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panneau text-center">
+                <div class="small text-muted mb-2">Aperçu</div>
+                <div class="mx-auto" style="max-width:200px">
+                    <Couverture Titre="@(string.IsNullOrWhiteSpace(_modele.Titre) ? "Titre" : _modele.Titre)"
+                                Auteur="@(_auteurs.FirstOrDefault(a => a.Id == _modele.AuteurId)?.NomComplet ?? "Auteur")"
+                                Url="@_modele.CouvertureUrl" Classe="shadow-sm" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <Chargement />
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool EstCreation => Id is null;
+    private LivreSaisieDto _modele = new();
+    private List<AuteurDto> _auteurs = [];
+    private List<CategorieDto> _categories = [];
+    private string? _titreInitial, _erreur;
+    private bool _charge, _enCours;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var auteurs = Api.AuteursAsync();
+        var categories = Api.CategoriesAsync();
+        await Task.WhenAll(auteurs, categories);
+        _auteurs = auteurs.Result.Donnees ?? [];
+        _categories = categories.Result.Donnees ?? [];
+
+        if (Id is int id)
+        {
+            var r = await Api.LivreAsync(id);
+            if (!r.Succes)
+            {
+                Toasts.Erreur(r.Erreur);
+                Nav.NavigateTo("gestion/livres");
+                return;
+            }
+            var l = r.Donnees!;
+            _titreInitial = l.Titre;
+            _modele = new LivreSaisieDto
+            {
+                Titre = l.Titre, Isbn = l.Isbn, Resume = l.Resume, AnneePublication = l.AnneePublication,
+                NombreExemplaires = l.NombreExemplaires, CouvertureUrl = l.CouvertureUrl,
+                AuteurId = l.AuteurId, CategorieId = l.CategorieId
+            };
+        }
+        _charge = true;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _enCours = true;
+        _erreur = null;
+        var r = EstCreation ? await Api.CreerLivreAsync(_modele) : await Api.ModifierLivreAsync(Id!.Value, _modele);
+        _enCours = false;
+
+        if (!r.Succes)
+        {
+            _erreur = r.Erreur; // ex. 409 : ISBN déjà utilisé
+            return;
+        }
+        Toasts.Succes(EstCreation ? $"« {r.Donnees!.Titre} » a été ajouté au catalogue." : "Livre mis à jour.");
+        Nav.NavigateTo($"livres/{r.Donnees!.Id}");
+    }
+}

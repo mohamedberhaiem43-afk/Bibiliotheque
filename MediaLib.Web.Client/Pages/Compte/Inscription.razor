@@ -1,0 +1,83 @@
+@page "/inscription"
+@inject ApiClient Api
+@inject SessionService Session
+@inject NavigationManager Nav
+@inject ToastService Toasts
+
+<PageTitle>Inscription · MediaLib</PageTitle>
+
+<div class="carte-auth" style="max-width:540px">
+    <div class="text-center mb-4">
+        <i class="bi bi-person-plus display-5 text-primary"></i>
+        <h1 class="h3 fw-bold mt-2">Créer un compte</h1>
+        <p class="text-muted">Inscrivez-vous gratuitement pour emprunter des livres</p>
+    </div>
+
+    <div class="panneau">
+        @if (_erreur is not null)
+        {
+            <div class="alert alert-danger small" id="erreur-inscription"><i class="bi bi-x-octagon"></i> @_erreur</div>
+        }
+        <EditForm Model="_modele" OnValidSubmit="InscrireAsync" FormName="inscription">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label class="form-label" for="prenom">Prénom</label>
+                    <InputText id="prenom" class="form-control" @bind-Value="_modele.Prenom" />
+                    <ValidationMessage For="() => _modele.Prenom" />
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="nom">Nom</label>
+                    <InputText id="nom" class="form-control" @bind-Value="_modele.Nom" />
+                    <ValidationMessage For="() => _modele.Nom" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="email">Adresse e-mail</label>
+                    <InputText id="email" class="form-control" @bind-Value="_modele.Email" autocomplete="username" />
+                    <ValidationMessage For="() => _modele.Email" />
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="motdepasse">Mot de passe</label>
+                    <InputText id="motdepasse" type="password" class="form-control" @bind-Value="_modele.MotDePasse" autocomplete="new-password" />
+                    <ValidationMessage For="() => _modele.MotDePasse" />
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="confirmation">Confirmation</label>
+                    <InputText id="confirmation" type="password" class="form-control" @bind-Value="_modele.ConfirmationMotDePasse" autocomplete="new-password" />
+                    <ValidationMessage For="() => _modele.ConfirmationMotDePasse" />
+                </div>
+            </div>
+            <div class="form-text mb-3 mt-2"><i class="bi bi-info-circle"></i> 8 caractères minimum, dont une majuscule et un chiffre.</div>
+            <button type="submit" id="btn-inscription" class="btn btn-primary w-100" disabled="@_enCours">
+                @if (_enCours) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                Créer mon compte
+            </button>
+        </EditForm>
+        <p class="text-center small mt-3 mb-0">Déjà inscrit ? <a href="connexion">Connectez-vous</a></p>
+    </div>
+</div>
+
+@code {
+    private readonly InscriptionDto _modele = new();
+    private string? _erreur;
+    private bool _enCours;
+
+    private async Task InscrireAsync()
+    {
+        _enCours = true;
+        _erreur = null;
+        var r = await Api.InscrireAsync(_modele);
+        if (!r.Succes)
+        {
+            _erreur = r.Erreur;
+            _enCours = false;
+            return;
+        }
+
+        // Connexion automatique après l'inscription.
+        await Session.ConnecterAsync(new ConnexionDto { Email = _modele.Email, MotDePasse = _modele.MotDePasse });
+        _enCours = false;
+        Toasts.Succes($"Bienvenue {_modele.Prenom} ! Votre compte membre a été créé.");
+        Nav.NavigateTo("catalogue");
+    }
+}

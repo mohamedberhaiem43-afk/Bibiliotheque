@@ -1,0 +1,34 @@
+@* Couverture : image si CouvertureUrl est renseignée, sinon couverture générée (couleur dérivée du titre). *@
+@if (!string.IsNullOrWhiteSpace(Url) && !_imageEnErreur)
+{
+    <img class="couverture @Classe" src="@Url" alt="Couverture de @Titre" @onerror="() => _imageEnErreur = true" />
+}
+else
+{
+    <div class="couverture couverture-generee @Classe" style="--teinte:@Teinte">
+        <div class="couverture-titre">@Titre</div>
+        <div class="couverture-auteur">@Auteur</div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Titre { get; set; } = "";
+    [Parameter] public string Auteur { get; set; } = "";
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Classe { get; set; } = "";
+
+    private bool _imageEnErreur;
+
+    private int Teinte
+    {
+        get
+        {
+            unchecked
+            {
+                var h = 17;
+                foreach (var c in Titre) h = h * 31 + c;
+                return Math.Abs(h % 360);
+            }
+        }
+    }
+}

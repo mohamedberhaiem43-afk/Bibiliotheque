@@ -1,0 +1,15 @@
+@if (Disponibles > 0)
+{
+    <span class="badge rounded-pill text-bg-success" title="@Disponibles exemplaire(s) disponible(s) sur @Total">
+        <i class="bi bi-check2"></i> @Disponibles/@Total dispo.
+    </span>
+}
+else
+{
+    <span class="badge rounded-pill text-bg-secondary" title="Aucun exemplaire disponible"><i class="bi bi-hourglass-split"></i> Indisponible</span>
+}
+
+@code {
+    [Parameter] public int Disponibles { get; set; }
+    [Parameter] public int Total { get; set; }
+}

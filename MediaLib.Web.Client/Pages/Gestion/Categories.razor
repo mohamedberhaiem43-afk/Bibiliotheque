@@ -1,0 +1,118 @@
+@page "/gestion/categories"
+@attribute [Authorize(Roles = Roles.GestionCatalogue)]
+@inject ApiClient Api
+@inject ToastService Toasts
+
+<PageTitle>Catégories · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Catégories</h1>
+        <p class="sous-titre">@(_categories?.Count ?? 0) catégorie(s)</p>
+    </div>
+    <button class="btn btn-primary" id="btn-nouvelle-categorie" @onclick="Nouvelle"><i class="bi bi-plus-lg"></i> Nouvelle catégorie</button>
+</div>
+
+<div class="panneau" style="max-width:760px">
+    @if (_categories is null)
+    {
+        <Chargement />
+    }
+    else
+    {
+        <table class="table table-medialib table-hover" id="table-categories">
+            <thead><tr><th>Libellé</th><th class="text-center">Livres</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var c in _categories)
+                {
+                    <tr data-categorie="@c.Libelle">
+                        <td class="fw-semibold"><i class="bi bi-tag text-primary me-1"></i> @c.Libelle</td>
+                        <td class="text-center"><a href="catalogue?categorieId=@c.Id" class="badge rounded-pill text-bg-light border text-decoration-none">@c.NombreLivres</a></td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-sm btn-outline-primary" title="Modifier" @onclick="() => Modifier(c)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-sm btn-outline-danger btn-supprimer" title="Supprimer" @onclick="() => _aSupprimer = c"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+<Modal Visible="_formulaireVisible" Titre="@(_enEdition is null ? "Nouvelle catégorie" : "Modifier la catégorie")" OnFermer="() => _formulaireVisible = false">
+    <EditForm Model="_modele" OnValidSubmit="EnregistrerAsync" FormName="categorie">
+        <DataAnnotationsValidator />
+        <label class="form-label" for="libelle">Libellé *</label>
+        <InputText id="libelle" class="form-control" @bind-Value="_modele.Libelle" />
+        <ValidationMessage For="() => _modele.Libelle" />
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => _formulaireVisible = false">Annuler</button>
+            <button type="submit" class="btn btn-primary" id="btn-enregistrer-categorie" disabled="@_enCours"><i class="bi bi-save"></i> Enregistrer</button>
+        </div>
+    </EditForm>
+</Modal>
+
+<ConfirmDialog Visible="_aSupprimer is not null" Titre="Supprimer la catégorie" TexteConfirmer="Supprimer" EnCours="_enCours"
+               OnAnnuler="() => _aSupprimer = null" OnConfirmer="SupprimerAsync">
+    Voulez-vous vraiment supprimer la catégorie <strong>« @_aSupprimer?.Libelle »</strong> ?
+    @if (_aSupprimer?.NombreLivres > 0)
+    {
+        <div class="alert alert-warning small mt-3 mb-0"><i class="bi bi-info-circle"></i> Cette catégorie contient @_aSupprimer.NombreLivres livre(s) : la suppression sera refusée.</div>
+    }
+</ConfirmDialog>
+
+@code {
+    private List<CategorieDto>? _categories;
+    private CategorieSaisieDto _modele = new();
+    private CategorieDto? _enEdition, _aSupprimer;
+    private bool _formulaireVisible, _enCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        var r = await Api.CategoriesAsync();
+        if (r.Succes) _categories = r.Donnees; else Toasts.Erreur(r.Erreur);
+    }
+
+    private void Nouvelle()
+    {
+        _enEdition = null;
+        _modele = new CategorieSaisieDto();
+        _formulaireVisible = true;
+    }
+
+    private void Modifier(CategorieDto c)
+    {
+        _enEdition = c;
+        _modele = new CategorieSaisieDto { Libelle = c.Libelle };
+        _formulaireVisible = true;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _enCours = true;
+        var r = _enEdition is null ? await Api.CreerCategorieAsync(_modele) : await Api.ModifierCategorieAsync(_enEdition.Id, _modele);
+        _enCours = false;
+        if (!r.Succes)
+        {
+            Toasts.Erreur(r.Erreur);
+            return;
+        }
+
+        Toasts.Succes(_enEdition is null ? $"Catégorie « {r.Donnees!.Libelle} » créée." : "Catégorie mise à jour.");
+        _formulaireVisible = false;
+        await ChargerAsync();
+    }
+
+    private async Task SupprimerAsync()
+    {
+        _enCours = true;
+        var r = await Api.SupprimerCategorieAsync(_aSupprimer!.Id);
+        _enCours = false;
+        if (r.Succes) Toasts.Succes($"Catégorie « {_aSupprimer.Libelle} » supprimée.");
+        else Toasts.Erreur(r.Erreur); // 409 : catégorie liée à des livres
+        _aSupprimer = null;
+        await ChargerAsync();
+    }
+}

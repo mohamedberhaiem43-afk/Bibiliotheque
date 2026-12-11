@@ -1,0 +1,12 @@
+@inject NavigationManager Nav
+
+<Chargement Texte="Redirection vers la connexion…" />
+
+@code {
+    protected override void OnInitialized()
+    {
+        // On mémorise la page demandée pour y revenir après la connexion.
+        var retour = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo($"connexion?returnUrl={Uri.EscapeDataString("/" + retour)}", replace: true);
+    }
+}

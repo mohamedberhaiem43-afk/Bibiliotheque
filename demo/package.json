@@ -1,0 +1,12 @@
+{
+  "name": "medialib-demo",
+  "private": true,
+  "type": "module",
+  "description": "Enregistrement automatisé de la vidéo de démonstration MediaLib (Playwright)",
+  "scripts": {
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.66.0"
+  }
+}

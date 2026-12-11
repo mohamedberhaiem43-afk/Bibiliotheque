@@ -1,0 +1,35 @@
+@* Boîte de dialogue de confirmation (suppression, retour…) *@
+@if (Visible)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi @Icone me-2 text-@Couleur"></i>@Titre</h5>
+                    <button type="button" class="btn-close" aria-label="Fermer" @onclick="OnAnnuler" disabled="@EnCours"></button>
+                </div>
+                <div class="modal-body">@ChildContent</div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" @onclick="OnAnnuler" disabled="@EnCours">Annuler</button>
+                    <button class="btn btn-@Couleur" id="btn-confirmer" @onclick="OnConfirmer" disabled="@EnCours">
+                        @if (EnCours) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        @TexteConfirmer
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string Titre { get; set; } = "Confirmation";
+    [Parameter] public string TexteConfirmer { get; set; } = "Confirmer";
+    [Parameter] public string Couleur { get; set; } = "danger";
+    [Parameter] public string Icone { get; set; } = "bi-exclamation-triangle";
+    [Parameter] public bool EnCours { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnConfirmer { get; set; }
+    [Parameter] public EventCallback OnAnnuler { get; set; }
+}

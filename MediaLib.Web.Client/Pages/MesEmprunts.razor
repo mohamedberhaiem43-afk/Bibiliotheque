@@ -1,0 +1,112 @@
+@page "/mes-emprunts"
+@attribute [Authorize(Roles = Roles.MembreEtPlus)]
+@inject ApiClient Api
+
+<PageTitle>Mes emprunts · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Mes emprunts</h1>
+        <p class="sous-titre">Durée d'emprunt : @ReglesEmprunt.DureeEmpruntJours jours · @ReglesEmprunt.MaxEmpruntsEnCours emprunts simultanés maximum</p>
+    </div>
+    <a class="btn btn-primary" href="catalogue"><i class="bi bi-plus-lg"></i> Emprunter un livre</a>
+</div>
+
+@if (_erreur is not null)
+{
+    <div class="alert alert-danger">@_erreur</div>
+}
+else if (_emprunts is null)
+{
+    <Chargement />
+}
+else
+{
+    var retards = _emprunts.EnCours.Where(e => e.EnRetard).ToList();
+    @if (retards.Count > 0)
+    {
+        <div class="alert alert-danger d-flex gap-2 align-items-start" id="alerte-retard">
+            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+            <div>
+                <strong>@retards.Count livre(s) en retard !</strong>
+                Merci de rapporter rapidement : @string.Join(", ", retards.Select(r => $"« {r.LivreTitre} »")).
+            </div>
+        </div>
+    }
+
+    <div class="panneau mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">En cours</h2>
+            <span class="badge text-bg-primary rounded-pill">@_emprunts.EnCours.Count / @ReglesEmprunt.MaxEmpruntsEnCours</span>
+        </div>
+        @if (_emprunts.EnCours.Count == 0)
+        {
+            <p class="text-muted mb-0">Aucun emprunt en cours.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-medialib" id="table-en-cours">
+                    <thead><tr><th>Livre</th><th>Emprunté le</th><th>Retour prévu</th><th>Statut</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in _emprunts.EnCours)
+                        {
+                            <tr class="@(e.EnRetard ? "ligne-retard" : "")">
+                                <td>
+                                    <a href="livres/@e.LivreId" class="fw-semibold text-decoration-none">@e.LivreTitre</a>
+                                    <div class="small text-muted">@e.LivreAuteur</div>
+                                </td>
+                                <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td class="@(e.EnRetard ? "text-danger fw-semibold" : "")">@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td><StatutEmprunt Emprunt="e" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="panneau">
+        <h2 class="h5 mb-3">Historique</h2>
+        @if (_emprunts.Historique.Count == 0)
+        {
+            <p class="text-muted mb-0">Aucun livre rendu pour le moment.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-medialib" id="table-historique">
+                    <thead><tr><th>Livre</th><th>Emprunté le</th><th>Retour prévu</th><th>Rendu le</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in _emprunts.Historique)
+                        {
+                            var rendLeTard = e.DateRetourEffective > e.DateRetourPrevue;
+                            <tr>
+                                <td><a href="livres/@e.LivreId" class="text-decoration-none">@e.LivreTitre</a> <span class="small text-muted">· @e.LivreAuteur</span></td>
+                                <td>@e.DateEmprunt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td>@e.DateRetourPrevue.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    @e.DateRetourEffective!.Value.ToLocalTime().ToString("dd/MM/yyyy")
+                                    @if (rendLeTard) { <span class="badge text-bg-warning ms-1">en retard</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private MesEmpruntsDto? _emprunts;
+    private string? _erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.MesEmpruntsAsync();
+        _emprunts = r.Donnees;
+        _erreur = r.Succes ? null : r.Erreur;
+    }
+}

@@ -1,0 +1,19 @@
+@implements IDisposable
+@inject ToastService Toasts
+
+<div class="toast-zone">
+    @foreach (var t in Toasts.Toasts)
+    {
+        <div class="toast-medialib toast-@t.Type.ToString().ToLowerInvariant()" role="alert">
+            <i class="bi @(t.Type switch { TypeToast.Succes => "bi-check-circle-fill", TypeToast.Erreur => "bi-x-octagon-fill", _ => "bi-info-circle-fill" })"></i>
+            <span>@t.Message</span>
+            <button class="btn-close btn-close-white ms-auto" @onclick="() => Toasts.Fermer(t.Id)" aria-label="Fermer"></button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Toasts.Change += Rafraichir;
+    private void Rafraichir() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Toasts.Change -= Rafraichir;
+}

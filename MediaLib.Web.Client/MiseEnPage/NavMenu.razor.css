@@ -1,0 +1,66 @@
+.marque {
+    padding: 1.25rem 1.5rem;
+    font-size: 1.45rem;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+}
+
+.marque a {
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+.marque i {
+    color: #fbbf24;
+}
+
+.menu {
+    padding: .75rem .75rem;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.menu-section {
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: #8fa3c4;
+    margin: 1rem .75rem .35rem;
+}
+
+::deep .menu-lien {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    padding: .55rem .75rem;
+    border-radius: .5rem;
+    color: #dbe4f3;
+    text-decoration: none;
+    font-size: .95rem;
+    transition: background .15s;
+}
+
+::deep .menu-lien:hover {
+    background: rgba(255,255,255,.08);
+    color: #fff;
+}
+
+::deep .menu-lien.active {
+    background: rgba(251,191,36,.18);
+    color: #fff;
+    font-weight: 600;
+}
+
+::deep .menu-lien.active i {
+    color: #fbbf24;
+}
+
+.menu-pied {
+    padding: 1rem 1.5rem;
+    font-size: .75rem;
+    color: #8fa3c4;
+    border-top: 1px solid rgba(255,255,255,.08);
+}

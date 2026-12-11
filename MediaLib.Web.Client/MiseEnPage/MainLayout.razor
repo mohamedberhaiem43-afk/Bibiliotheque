@@ -1,0 +1,67 @@
+@inherits LayoutComponentBase
+@inject SessionService Session
+@inject NavigationManager Nav
+@inject ToastService Toasts
+
+<div class="app">
+    <aside class="sidebar">
+        <NavMenu />
+    </aside>
+
+    <div class="principal">
+        <header class="topbar">
+            <div class="topbar-titre d-none d-md-block">
+                <i class="bi bi-building me-1"></i> Médiathèque municipale
+            </div>
+            <div class="ms-auto d-flex align-items-center gap-2">
+                <AuthorizeView>
+                    <Authorized>
+                        <div class="utilisateur">
+                            <div class="avatar">@Initiales(context.User.Identity?.Name)</div>
+                            <div class="d-none d-sm-block lh-sm">
+                                <div class="fw-semibold" id="nom-utilisateur">@context.User.Identity?.Name</div>
+                                <small class="text-muted">@RoleAffiche(context.User)</small>
+                            </div>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary" href="profil" title="Mon profil"><i class="bi bi-person-gear"></i></a>
+                        <button class="btn btn-sm btn-outline-danger" id="btn-deconnexion" @onclick="DeconnecterAsync">
+                            <i class="bi bi-box-arrow-right"></i> <span class="d-none d-sm-inline">Déconnexion</span>
+                        </button>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="btn btn-sm btn-outline-primary" href="inscription"><i class="bi bi-person-plus"></i> Inscription</a>
+                        <a class="btn btn-sm btn-primary" href="connexion"><i class="bi bi-box-arrow-in-right"></i> Connexion</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </header>
+
+        <main class="contenu">
+            @Body
+        </main>
+    </div>
+</div>
+
+<ToastHost />
+
+<div id="blazor-error-ui" data-nosnippet>
+    Une erreur inattendue est survenue.
+    <a href="." class="reload">Recharger</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private async Task DeconnecterAsync()
+    {
+        await Session.DeconnecterAsync();
+        Toasts.Info("Vous êtes déconnecté. À bientôt !");
+        Nav.NavigateTo("");
+    }
+
+    private static string Initiales(string? nom) =>
+        string.Concat((nom ?? "?").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(m => char.ToUpperInvariant(m[0])));
+
+    private static string RoleAffiche(System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole(Roles.Admin) ? "Administrateur" :
+        user.IsInRole(Roles.Bibliothecaire) ? "Bibliothécaire" : "Membre";
+}

@@ -1,0 +1,20 @@
+@if (!Emprunt.EnCours)
+{
+    <span class="badge text-bg-light border"><i class="bi bi-check2-all"></i> Rendu le @Emprunt.DateRetourEffective!.Value.ToLocalTime().ToString("dd/MM/yyyy")</span>
+}
+else if (Emprunt.EnRetard)
+{
+    <span class="badge text-bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> En retard de @Emprunt.JoursRetard j</span>
+}
+else if (Emprunt.JoursRestants <= 3)
+{
+    <span class="badge text-bg-warning"><i class="bi bi-clock-history"></i> À rendre sous @Emprunt.JoursRestants j</span>
+}
+else
+{
+    <span class="badge text-bg-primary"><i class="bi bi-book"></i> En cours · @Emprunt.JoursRestants j restants</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public EmpruntDto Emprunt { get; set; } = default!;
+}

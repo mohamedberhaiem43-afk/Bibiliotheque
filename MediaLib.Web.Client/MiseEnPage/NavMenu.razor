@@ -1,0 +1,42 @@
+<div class="marque">
+    <a href="" class="text-decoration-none">
+        <i class="bi bi-book-half"></i>
+        <span>Media<strong>Lib</strong></span>
+    </a>
+</div>
+
+<nav class="menu">
+    <div class="menu-section">Catalogue</div>
+    <NavLink class="menu-lien" href="" Match="NavLinkMatch.All"><i class="bi bi-house-door"></i> Accueil</NavLink>
+    <NavLink class="menu-lien" href="catalogue"><i class="bi bi-collection"></i> Catalogue</NavLink>
+
+    @* Liens affichés selon le rôle de l'utilisateur *@
+    <AuthorizeView Policy="@Politiques.PeutEmprunter">
+        <div class="menu-section">Mon espace</div>
+        <NavLink class="menu-lien" href="mes-emprunts"><i class="bi bi-journal-bookmark"></i> Mes emprunts</NavLink>
+        <NavLink class="menu-lien" href="profil"><i class="bi bi-person-circle"></i> Mon profil</NavLink>
+    </AuthorizeView>
+
+    <AuthorizeView Roles="@Roles.GestionCatalogue">
+        <div class="menu-section">Bibliothèque</div>
+        <NavLink class="menu-lien" href="gestion/livres"><i class="bi bi-book"></i> Livres</NavLink>
+        <NavLink class="menu-lien" href="gestion/auteurs"><i class="bi bi-people"></i> Auteurs</NavLink>
+        <NavLink class="menu-lien" href="gestion/categories"><i class="bi bi-tags"></i> Catégories</NavLink>
+        <NavLink class="menu-lien" href="gestion/emprunts"><i class="bi bi-arrow-left-right"></i> Suivi des emprunts</NavLink>
+    </AuthorizeView>
+
+    <AuthorizeView Roles="@Roles.Admin">
+        <div class="menu-section">Administration</div>
+        <NavLink class="menu-lien" href="admin/utilisateurs"><i class="bi bi-shield-lock"></i> Utilisateurs</NavLink>
+    </AuthorizeView>
+
+    <AuthorizeView>
+        <NotAuthorized>
+            <div class="menu-section">Compte</div>
+            <NavLink class="menu-lien" href="connexion"><i class="bi bi-box-arrow-in-right"></i> Connexion</NavLink>
+            <NavLink class="menu-lien" href="inscription"><i class="bi bi-person-plus"></i> Inscription</NavLink>
+        </NotAuthorized>
+    </AuthorizeView>
+</nav>
+
+<div class="menu-pied">ISET · Mini-projet .NET 10</div>

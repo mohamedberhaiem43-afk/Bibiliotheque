@@ -1,0 +1,15 @@
+<a class="livre-carte" href="livres/@Livre.Id">
+    <Couverture Titre="@Livre.Titre" Auteur="@Livre.AuteurNomComplet" Url="@Livre.CouvertureUrl" />
+    <div class="livre-carte-corps">
+        <div class="livre-carte-titre" title="@Livre.Titre">@Livre.Titre</div>
+        <div class="livre-carte-auteur">@Livre.AuteurNomComplet</div>
+        <div class="d-flex justify-content-between align-items-center mt-2">
+            <span class="badge rounded-pill text-bg-light border">@Livre.CategorieLibelle</span>
+            <BadgeDisponibilite Disponibles="Livre.NombreDisponibles" Total="Livre.NombreExemplaires" />
+        </div>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public LivreDto Livre { get; set; } = default!;
+}

@@ -1,0 +1,94 @@
+@page "/gestion/livres"
+@attribute [Authorize(Roles = Roles.GestionCatalogue)]
+@inject ApiClient Api
+@inject ToastService Toasts
+
+<PageTitle>Gestion des livres · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Gestion des livres</h1>
+        <p class="sous-titre">@(_resultat?.Total ?? 0) livre(s) au catalogue</p>
+    </div>
+    <a class="btn btn-primary" href="gestion/livres/nouveau" id="btn-nouveau-livre"><i class="bi bi-plus-lg"></i> Nouveau livre</a>
+</div>
+
+<div class="panneau">
+    <div class="row g-2 mb-3">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input id="recherche-gestion" class="form-control" placeholder="Rechercher un titre, un auteur, un ISBN…" @bind="_recherche" @bind:event="oninput" @bind:after="RechercherAsync" />
+            </div>
+        </div>
+    </div>
+
+    @if (_resultat is null)
+    {
+        <Chargement />
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-medialib table-hover" id="table-livres">
+                <thead>
+                    <tr><th></th><th>Titre</th><th>Auteur</th><th>Catégorie</th><th>ISBN</th><th class="text-center">Dispo.</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in _resultat.Items)
+                    {
+                        <tr>
+                            <td style="width:52px"><Couverture Titre="@l.Titre" Auteur="@l.AuteurNomComplet" Url="@l.CouvertureUrl" Classe="couverture-mini" /></td>
+                            <td><a href="livres/@l.Id" class="fw-semibold text-decoration-none">@l.Titre</a><div class="small text-muted">@l.AnneePublication</div></td>
+                            <td>@l.AuteurNomComplet</td>
+                            <td>@l.CategorieLibelle</td>
+                            <td class="font-monospace small">@l.Isbn</td>
+                            <td class="text-center"><BadgeDisponibilite Disponibles="l.NombreDisponibles" Total="l.NombreExemplaires" /></td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" href="gestion/livres/@l.Id/modifier" title="Modifier"><i class="bi bi-pencil"></i></a>
+                                <button class="btn btn-sm btn-outline-danger btn-supprimer" title="Supprimer" @onclick="() => _aSupprimer = l"><i class="bi bi-trash"></i></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <Pagination Page="_page" TotalPages="_resultat.TotalPages" PageChange="ChangerPageAsync" />
+    }
+</div>
+
+<ConfirmDialog Visible="_aSupprimer is not null" Titre="Supprimer le livre" TexteConfirmer="Supprimer" EnCours="_suppressionEnCours"
+               OnAnnuler="() => _aSupprimer = null" OnConfirmer="SupprimerAsync">
+    Voulez-vous vraiment supprimer <strong>« @_aSupprimer?.Titre »</strong> ?
+    <div class="small text-muted mt-2">Son historique d'emprunts sera également supprimé. Cette action est irréversible.</div>
+</ConfirmDialog>
+
+@code {
+    private PagedResult<LivreDto>? _resultat;
+    private string? _recherche;
+    private int _page = 1;
+    private LivreDto? _aSupprimer;
+    private bool _suppressionEnCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        var r = await Api.RechercherLivresAsync(_recherche, null, TriLivres.Titre, null, _page, 10);
+        if (r.Succes) _resultat = r.Donnees; else Toasts.Erreur(r.Erreur);
+    }
+
+    private Task RechercherAsync() { _page = 1; return ChargerAsync(); }
+    private Task ChangerPageAsync(int page) { _page = page; return ChargerAsync(); }
+
+    private async Task SupprimerAsync()
+    {
+        _suppressionEnCours = true;
+        var r = await Api.SupprimerLivreAsync(_aSupprimer!.Id);
+        _suppressionEnCours = false;
+        if (r.Succes) Toasts.Succes($"« {_aSupprimer.Titre} » a été supprimé.");
+        else Toasts.Erreur(r.Erreur);
+        _aSupprimer = null;
+        await ChargerAsync();
+    }
+}

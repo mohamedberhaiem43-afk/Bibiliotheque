@@ -1,0 +1,100 @@
+@page "/"
+@inject ApiClient Api
+
+<PageTitle>Accueil · MediaLib</PageTitle>
+
+<section class="hero">
+    <i class="bi bi-book-half"></i>
+    <h1>Bienvenue à la médiathèque</h1>
+    <p>
+        Parcourez notre catalogue, consultez la disponibilité des ouvrages en temps réel
+        et empruntez vos livres préférés pour <strong>@ReglesEmprunt.DureeEmpruntJours jours</strong>.
+    </p>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <a class="btn btn-warning fw-semibold" href="catalogue"><i class="bi bi-search"></i> Explorer le catalogue</a>
+        <AuthorizeView>
+            <Authorized>
+                <a class="btn btn-outline-light" href="mes-emprunts"><i class="bi bi-journal-bookmark"></i> Mes emprunts</a>
+            </Authorized>
+            <NotAuthorized>
+                <a class="btn btn-outline-light" href="inscription"><i class="bi bi-person-plus"></i> Créer un compte</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</section>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat"><i class="bi bi-book"></i><div><div class="valeur">@(_total?.ToString() ?? "–")</div><div class="libelle">Livres au catalogue</div></div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat"><i class="bi bi-check2-circle"></i><div><div class="valeur">@(_disponibles?.ToString() ?? "–")</div><div class="libelle">Titres disponibles</div></div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat"><i class="bi bi-people"></i><div><div class="valeur">@(_nbAuteurs?.ToString() ?? "–")</div><div class="libelle">Auteurs</div></div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat"><i class="bi bi-tags"></i><div><div class="valeur">@(_categories?.Count.ToString() ?? "–")</div><div class="libelle">Catégories</div></div></div>
+    </div>
+</div>
+
+@if (_categories is { Count: > 0 })
+{
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        @foreach (var c in _categories)
+        {
+            <a class="btn btn-sm btn-light border rounded-pill" href="catalogue?categorieId=@c.Id">
+                @c.Libelle <span class="badge text-bg-secondary ms-1">@c.NombreLivres</span>
+            </a>
+        }
+    </div>
+}
+
+<div class="entete-page">
+    <div>
+        <h1 class="h4">Derniers livres ajoutés</h1>
+        <p class="sous-titre">Les nouveautés de la médiathèque</p>
+    </div>
+    <a href="catalogue?tri=recent" class="btn btn-sm btn-outline-primary">Voir tout <i class="bi bi-arrow-right"></i></a>
+</div>
+
+@if (_erreur is not null)
+{
+    <div class="alert alert-danger"><i class="bi bi-wifi-off"></i> @_erreur</div>
+}
+else if (_derniers is null)
+{
+    <Chargement />
+}
+else
+{
+    <div class="grille-livres">
+        @foreach (var livre in _derniers)
+        {
+            <LivreCarte Livre="livre" />
+        }
+    </div>
+}
+
+@code {
+    private List<LivreDto>? _derniers;
+    private List<CategorieDto>? _categories;
+    private int? _total, _disponibles, _nbAuteurs;
+    private string? _erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var derniers = Api.RechercherLivresAsync(null, null, TriLivres.Recent, null, 1, 6);
+        var disponibles = Api.RechercherLivresAsync(null, null, null, null, 1, 1, disponible: true);
+        var categories = Api.CategoriesAsync();
+        var auteurs = Api.AuteursAsync();
+        await Task.WhenAll(derniers, disponibles, categories, auteurs);
+
+        if (!derniers.Result.Succes) { _erreur = derniers.Result.Erreur; return; }
+        _derniers = derniers.Result.Donnees!.Items;
+        _total = derniers.Result.Donnees.Total;
+        _disponibles = disponibles.Result.Donnees?.Total;
+        _categories = categories.Result.Donnees;
+        _nbAuteurs = auteurs.Result.Donnees?.Count;
+    }
+}

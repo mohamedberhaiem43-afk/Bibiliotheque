@@ -1,0 +1,47 @@
+@if (TotalPages > 1)
+{
+    <nav aria-label="Pagination">
+        <ul class="pagination justify-content-center mb-0">
+            <li class="page-item @(Page <= 1 ? "disabled" : "")">
+                <button class="page-link" @onclick="() => Aller(Page - 1)" aria-label="Précédent"><i class="bi bi-chevron-left"></i></button>
+            </li>
+            @foreach (var p in Pages())
+            {
+                if (p == 0)
+                {
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                }
+                else
+                {
+                    var numero = p;
+                    <li class="page-item @(numero == Page ? "active" : "")">
+                        <button class="page-link" @onclick="() => Aller(numero)">@numero</button>
+                    </li>
+                }
+            }
+            <li class="page-item @(Page >= TotalPages ? "disabled" : "")">
+                <button class="page-link" @onclick="() => Aller(Page + 1)" aria-label="Suivant"><i class="bi bi-chevron-right"></i></button>
+            </li>
+        </ul>
+    </nav>
+}
+
+@code {
+    [Parameter] public int Page { get; set; }
+    [Parameter] public int TotalPages { get; set; }
+    [Parameter] public EventCallback<int> PageChange { get; set; }
+
+    private Task Aller(int page) =>
+        page < 1 || page > TotalPages || page == Page ? Task.CompletedTask : PageChange.InvokeAsync(page);
+
+    // 0 = ellipse
+    private IEnumerable<int> Pages()
+    {
+        var pages = Enumerable.Range(1, TotalPages).Where(p => p == 1 || p == TotalPages || Math.Abs(p - Page) <= 1).ToList();
+        for (var i = 0; i < pages.Count; i++)
+        {
+            if (i > 0 && pages[i] - pages[i - 1] > 1) yield return 0;
+            yield return pages[i];
+        }
+    }
+}

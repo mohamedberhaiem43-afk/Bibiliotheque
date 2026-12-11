@@ -1,0 +1,146 @@
+@page "/admin/utilisateurs"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject ApiClient Api
+@inject ToastService Toasts
+
+<PageTitle>Administration · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Gestion des utilisateurs</h1>
+        <p class="sous-titre">Attribution des rôles et activation / désactivation des comptes</p>
+    </div>
+</div>
+
+<div class="panneau">
+    <div class="row mb-3">
+        <div class="col-md-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input class="form-control" placeholder="Nom, prénom ou e-mail…" @bind="_recherche" @bind:event="oninput" @bind:after="ChargerAsync" />
+            </div>
+        </div>
+    </div>
+
+    @if (_utilisateurs is null)
+    {
+        <Chargement />
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-medialib" id="table-utilisateurs">
+                <thead><tr><th>Utilisateur</th><th>Inscription</th><th class="text-center">Emprunts</th><th style="width:190px">Rôle</th><th>Statut</th><th class="text-end">Action</th></tr></thead>
+                <tbody>
+                    @foreach (var u in _utilisateurs)
+                    {
+                        var estMoi = u.Id == _monId;
+                        <tr class="@(u.EstActif ? "" : "table-secondary")" data-email="@u.Email">
+                            <td>
+                                <div class="fw-semibold">
+                                    @u.NomComplet
+                                    @if (estMoi)
+                                    {
+                                        <span class="badge text-bg-info ms-1">vous</span>
+                                    }
+                                </div>
+                                <div class="small text-muted">@u.Email</div>
+                            </td>
+                            <td>@u.DateInscription.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                            <td class="text-center">@u.EmpruntsEnCours</td>
+                            <td>
+                                <select class="form-select form-select-sm select-role" value="@u.Role" disabled="@estMoi" @onchange="e => ChangerRoleAsync(u, e.Value?.ToString())">
+                                    <option value="@Roles.Membre">Membre</option>
+                                    <option value="@Roles.Bibliothecaire">Bibliothécaire</option>
+                                    <option value="@Roles.Admin">Admin</option>
+                                </select>
+                            </td>
+                            <td>
+                                @if (!u.EstActif)
+                                {
+                                    <span class="badge text-bg-secondary"><i class="bi bi-slash-circle"></i> Désactivé</span>
+                                }
+                                else if (u.EstVerrouille)
+                                {
+                                    <span class="badge text-bg-warning"><i class="bi bi-lock"></i> Verrouillé</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-success"><i class="bi bi-check-circle"></i> Actif</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (!estMoi)
+                                {
+                                    if (u.EstActif)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger btn-statut" @onclick="() => _aBasculer = u"><i class="bi bi-person-x"></i> Désactiver</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-success btn-statut" @onclick="() => _aBasculer = u"><i class="bi bi-person-check"></i> Activer</button>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<ConfirmDialog Visible="_aBasculer is not null" Titre="@(_aBasculer?.EstActif == true ? "Désactiver le compte" : "Réactiver le compte")"
+               TexteConfirmer="@(_aBasculer?.EstActif == true ? "Désactiver" : "Activer")"
+               Couleur="@(_aBasculer?.EstActif == true ? "danger" : "success")" Icone="bi-person-gear"
+               EnCours="_enCours" OnAnnuler="() => _aBasculer = null" OnConfirmer="BasculerStatutAsync">
+    @if (_aBasculer?.EstActif == true)
+    {
+        <span><strong>@_aBasculer.NomComplet</strong> ne pourra plus se connecter et perdra immédiatement l'accès à l'API (révocation de ses jetons).</span>
+    }
+    else
+    {
+        <span>Réactiver le compte de <strong>@_aBasculer?.NomComplet</strong> ?</span>
+    }
+</ConfirmDialog>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> EtatAuth { get; set; } = default!;
+
+    private List<UtilisateurAdminDto>? _utilisateurs;
+    private UtilisateurAdminDto? _aBasculer;
+    private string? _recherche, _monId;
+    private bool _enCours;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _monId = (await EtatAuth).User.FindFirst("sub")?.Value;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        var r = await Api.UtilisateursAsync(_recherche);
+        if (r.Succes) _utilisateurs = r.Donnees; else Toasts.Erreur(r.Erreur);
+    }
+
+    private async Task ChangerRoleAsync(UtilisateurAdminDto u, string? role)
+    {
+        if (string.IsNullOrEmpty(role) || role == u.Role) return;
+        var r = await Api.ChangerRoleAsync(u.Id, role);
+        if (r.Succes) Toasts.Succes($"{u.NomComplet} a maintenant le rôle {role}.");
+        else Toasts.Erreur(r.Erreur);
+        await ChargerAsync();
+    }
+
+    private async Task BasculerStatutAsync()
+    {
+        _enCours = true;
+        var r = await Api.ChangerStatutAsync(_aBasculer!.Id, !_aBasculer.EstActif);
+        _enCours = false;
+        if (r.Succes) Toasts.Succes(r.Donnees!.EstActif ? $"Compte de {_aBasculer.NomComplet} réactivé." : $"Compte de {_aBasculer.NomComplet} désactivé.");
+        else Toasts.Erreur(r.Erreur);
+        _aBasculer = null;
+        await ChargerAsync();
+    }
+}

@@ -1,0 +1,94 @@
+@page "/profil"
+@attribute [Authorize(Roles = Roles.MembreEtPlus)]
+@inject ApiClient Api
+@inject SessionService Session
+@inject ToastService Toasts
+
+<PageTitle>Mon profil · MediaLib</PageTitle>
+
+<div class="entete-page">
+    <div>
+        <h1>Mon profil</h1>
+        <p class="sous-titre">Vos informations personnelles</p>
+    </div>
+</div>
+
+@if (_profil is null)
+{
+    <Chargement />
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="panneau h-100">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="avatar-grand">@(_profil.Prenom.FirstOrDefault())@(_profil.Nom.FirstOrDefault())</div>
+                    <div>
+                        <div class="fs-5 fw-semibold">@_profil.Prenom @_profil.Nom</div>
+                        <div class="text-muted">@_profil.Email</div>
+                    </div>
+                </div>
+                <dl class="row small mb-0">
+                    <dt class="col-6 text-muted">Rôle</dt><dd class="col-6">@string.Join(", ", _profil.Roles)</dd>
+                    <dt class="col-6 text-muted">Inscrit depuis le</dt><dd class="col-6">@_profil.DateInscription.ToLocalTime().ToString("dd/MM/yyyy")</dd>
+                    <dt class="col-6 text-muted">Emprunts en cours</dt><dd class="col-6">@_profil.EmpruntsEnCours / @ReglesEmprunt.MaxEmpruntsEnCours</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="panneau">
+                <h2 class="h5 mb-3">Modifier mes informations</h2>
+                <EditForm Model="_modele" OnValidSubmit="EnregistrerAsync" FormName="profil">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="prenom">Prénom</label>
+                            <InputText id="prenom" class="form-control" @bind-Value="_modele.Prenom" />
+                            <ValidationMessage For="() => _modele.Prenom" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="nom">Nom</label>
+                            <InputText id="nom" class="form-control" @bind-Value="_modele.Nom" />
+                            <ValidationMessage For="() => _modele.Nom" />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3" disabled="@_enCours"><i class="bi bi-save"></i> Enregistrer</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .avatar-grand { width: 64px; height: 64px; border-radius: 50%; background: #e8eefc; color: #1d4ed8; display: grid; place-items: center; font-size: 1.4rem; font-weight: 700; }
+</style>
+
+@code {
+    private ProfilDto? _profil;
+    private readonly ModifierProfilDto _modele = new();
+    private bool _enCours;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Api.ProfilAsync();
+        _profil = r.Donnees;
+        if (_profil is not null)
+        {
+            _modele.Nom = _profil.Nom;
+            _modele.Prenom = _profil.Prenom;
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _enCours = true;
+        var r = await Api.ModifierProfilAsync(_modele);
+        _enCours = false;
+        if (!r.Succes) { Toasts.Erreur(r.Erreur); return; }
+
+        _profil = r.Donnees;
+        await Session.ForcerRafraichissementAsync(); // nouveau jeton avec le nom à jour
+        Toasts.Succes("Profil mis à jour.");
+    }
+}

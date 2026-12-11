@@ -1,0 +1,126 @@
+@page "/livres/{Id:int}"
+@inject ApiClient Api
+@inject ToastService Toasts
+@inject NavigationManager Nav
+
+<PageTitle>@(_livre?.Titre ?? "Livre") · MediaLib</PageTitle>
+
+<nav aria-label="Fil d'Ariane" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="catalogue">Catalogue</a></li>
+        <li class="breadcrumb-item active">@(_livre?.Titre ?? "…")</li>
+    </ol>
+</nav>
+
+@if (_introuvable)
+{
+    <div class="etat-vide">
+        <i class="bi bi-question-circle"></i>
+        <h1 class="h4 mt-2">Livre introuvable</h1>
+        <a class="btn btn-primary mt-2" href="catalogue">Retour au catalogue</a>
+    </div>
+}
+else if (_livre is null)
+{
+    <Chargement />
+}
+else
+{
+    <div class="panneau">
+        <div class="row g-4">
+            <div class="col-md-4 col-lg-3">
+                <Couverture Titre="@_livre.Titre" Auteur="@_livre.AuteurNomComplet" Url="@_livre.CouvertureUrl" Classe="couverture-grande shadow-sm" />
+            </div>
+            <div class="col-md-8 col-lg-9">
+                <span class="badge rounded-pill text-bg-light border mb-2">@_livre.CategorieLibelle</span>
+                <h1 class="h2 fw-bold mb-1">@_livre.Titre</h1>
+                <p class="fs-5 text-muted">@_livre.AuteurNomComplet · @_livre.AnneePublication</p>
+
+                <dl class="row small mb-3">
+                    <dt class="col-sm-3 text-muted">ISBN</dt><dd class="col-sm-9 font-monospace">@_livre.Isbn</dd>
+                    <dt class="col-sm-3 text-muted">Exemplaires</dt><dd class="col-sm-9">@_livre.NombreExemplaires</dd>
+                    <dt class="col-sm-3 text-muted">Disponibilité</dt>
+                    <dd class="col-sm-9" id="disponibilite"><BadgeDisponibilite Disponibles="_livre.NombreDisponibles" Total="_livre.NombreExemplaires" /></dd>
+                </dl>
+
+                @if (!string.IsNullOrWhiteSpace(_livre.Resume))
+                {
+                    <h2 class="h6 text-uppercase text-muted">Résumé</h2>
+                    <p class="lead fs-6">@_livre.Resume</p>
+                }
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    @* Bouton « Emprunter » réservé aux utilisateurs connectés *@
+                    <AuthorizeView Policy="@Politiques.PeutEmprunter">
+                        <Authorized>
+                            <button id="btn-emprunter" class="btn btn-primary btn-lg" disabled="@(!_livre.EstDisponible || _enCours)" @onclick="EmprunterAsync">
+                                @if (_enCours) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                                else { <i class="bi bi-bookmark-plus"></i> }
+                                Emprunter
+                            </button>
+                            @if (!_livre.EstDisponible)
+                            {
+                                <span class="align-self-center text-muted small">Tous les exemplaires sont empruntés.</span>
+                            }
+                        </Authorized>
+                        <NotAuthorized>
+                            <a class="btn btn-outline-primary btn-lg" href="connexion?returnUrl=@Uri.EscapeDataString($"/livres/{Id}")">
+                                <i class="bi bi-box-arrow-in-right"></i> Connectez-vous pour emprunter
+                            </a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                    <AuthorizeView Policy="@Politiques.PeutGererCatalogue">
+                        <a class="btn btn-outline-secondary btn-lg" href="gestion/livres/@Id/modifier"><i class="bi bi-pencil"></i> Modifier</a>
+                    </AuthorizeView>
+                </div>
+
+                @if (_dernierEmprunt is not null)
+                {
+                    <div class="alert alert-success mt-4 mb-0" id="confirmation-emprunt">
+                        <i class="bi bi-check-circle-fill"></i>
+                        Emprunt enregistré ! À rendre au plus tard le <strong>@_dernierEmprunt.DateRetourPrevue.ToLocalTime().ToString("dddd dd MMMM yyyy", new System.Globalization.CultureInfo("fr-FR"))</strong>.
+                        <a href="mes-emprunts" class="alert-link ms-1">Voir mes emprunts</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private LivreDto? _livre;
+    private EmpruntDto? _dernierEmprunt;
+    private bool _introuvable, _enCours;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _dernierEmprunt = null;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        var r = await Api.LivreAsync(Id);
+        _introuvable = !r.Succes;
+        _livre = r.Donnees;
+    }
+
+    private async Task EmprunterAsync()
+    {
+        _enCours = true;
+        var r = await Api.EmprunterAsync(Id);
+        _enCours = false;
+        if (r.Succes)
+        {
+            _dernierEmprunt = r.Donnees;
+            Toasts.Succes($"« {_livre!.Titre} » emprunté pour {ReglesEmprunt.DureeEmpruntJours} jours.");
+            await ChargerAsync();
+        }
+        else
+        {
+            Toasts.Erreur(r.Erreur);
+        }
+    }
+}
